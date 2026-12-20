@@ -221,7 +221,7 @@ body.nav-mode .locate{top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px
         <ul class="sugg" id="fromList" role="listbox" hidden></ul>
         <div class="resolved" id="fromRes"></div>
         <div class="saverow" id="fromSave" hidden><span class="save-state">이 장소 저장:</span>
-          <button type="button" data-kind="home">집</button><button type="button" data-kind="work">회사</button><button type="button" data-kind="etc">★ 즐겨찾기</button></div>
+          <button type="button" data-kind="home">🏠 집</button><button type="button" data-kind="etc">★ 즐겨찾기</button></div>
       </div>
       <div class="field"><label class="field-label" for="to">목적지</label>
         <span class="inrow"><input type="search" id="to" placeholder="예: 송도 센트럴파크" required enterkeyhint="search"
@@ -229,7 +229,7 @@ body.nav-mode .locate{top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px
         <ul class="sugg" id="toList" role="listbox" hidden></ul>
         <div class="resolved" id="toRes"></div>
         <div class="saverow" id="toSave" hidden><span class="save-state">이 장소 저장:</span>
-          <button type="button" data-kind="home">집</button><button type="button" data-kind="work">회사</button><button type="button" data-kind="etc">★ 즐겨찾기</button></div>
+          <button type="button" data-kind="home">🏠 집</button><button type="button" data-kind="etc">★ 즐겨찾기</button></div>
       </div>
 
       <div class="toggles">
@@ -494,11 +494,11 @@ function setupSuggest(input,list,res){
   // 빈 칸을 누르면 즐겨찾기와 최근 검색을 먼저 보여 줌
   function showDefault(){
     const fl=getFavs();
-    const favs=fl.map((f,i)=>({...f,name:f.kind==='etc'?f.name:`${f.label} · ${f.name}`,star:true,head:i===0?'즐겨찾기':null}));
+    const favs=fl.map((f,i)=>({...f,name:(f.kind==='etc' && f.label===f.name.slice(0,10))?f.name:`${f.label} · ${f.name}`,star:true,head:i===0?'즐겨찾기':null}));
     const rec=getRecent().filter(r=>!fl.some(f=>samePlace(f,r))).map((r,i)=>({...r,head:i===0?'최근 검색':null}));
     items=favs.concat(rec); if(rec.length) items.push({clear:true});
     // 즐겨찾기를 고르면 칸에는 원래 장소 이름이 들어가게
-    items.forEach(it=>{ if(it.star && it.kind!=='etc') it.pickName=it.name.split(' · ').slice(1).join(' · '); });
+    items.forEach(it=>{ if(it.star && it.name!==it.label && it.name.includes(' · ')) it.pickName=it.name.split(' · ').slice(1).join(' · '); });
     if(!items.length){ close(); return; }
     active=-1; render('');
   }
@@ -518,12 +518,18 @@ function addRecent(p){
   list.unshift({name:p.name,addr:p.addr||'',lat:p.lat,lng:p.lng});
   writeList('recent',list.slice(0,8));
 }
+const MAX_ETC=3;
+// 예전 버전의 '회사' 즐겨찾기는 일반 즐겨찾기로 옮김
+(function(){ const f=getFavs(); if(f.some(x=>x.kind==='work')){ writeList('favs',f.map(x=>x.kind==='work'?{...x,kind:'etc'}:x)); } })();
 function saveFav(kind,p){
   let favs=getFavs();
-  if(kind==='home'||kind==='work') favs=favs.filter(f=>f.kind!==kind);
-  else favs=favs.filter(f=>!(f.kind==='etc' && samePlace(f,p)));
-  favs.push({kind,label:kind==='home'?'집':kind==='work'?'회사':p.name,name:p.name,addr:p.addr||'',lat:p.lat,lng:p.lng});
-  writeList('favs',favs); renderQuick();
+  if(kind==='home') favs=favs.filter(f=>f.kind!=='home');
+  else {
+    if(favs.some(f=>f.kind==='etc' && samePlace(f,p))) return true;
+    if(favs.filter(f=>f.kind==='etc').length>=MAX_ETC){ showMsg(`즐겨찾기는 집 말고 ${MAX_ETC}곳까지 저장할 수 있어요. 맨 위 '편집'에서 하나를 지운 뒤 다시 저장해 주세요.`); return false; }
+  }
+  favs.push({kind,label:kind==='home'?'집':p.name.slice(0,10),name:p.name,addr:p.addr||'',lat:p.lat,lng:p.lng});
+  writeList('favs',favs); renderQuick(); return true;
 }
 function placeOf(input){
   if(!input.dataset.lat || input.value==='현재 위치') return null;
@@ -544,16 +550,25 @@ function updateSaveRow(input){
 let favEdit=false;
 function renderQuick(){
   const box=$('#quick'); box.innerHTML='';
-  const favs=getFavs();
-  const fixed=[['home','🏠 집'],['work','🏢 회사']];
+  const favs=getFavs(), home=favs.find(f=>f.kind==='home'), etc=favs.filter(f=>f.kind==='etc');
   const chip=(text,fn,cls='')=>{ const b=document.createElement('button'); b.type='button'; b.className='chip '+cls; b.textContent=text; b.onclick=fn; box.appendChild(b); return b; };
-  fixed.forEach(([kind,text])=>{
-    const f=favs.find(x=>x.kind===kind);
-    if(f) chip(favEdit?text+' ✕':text,()=>favEdit?removeFav(f):goTo(f), favEdit?'del':'');
-    else if(!favEdit) chip(text+' 등록',()=>showMsg(`${text.slice(3)} 주소를 목적지 칸에 검색해서 고른 뒤, 아래 '${text.slice(3)}' 버튼을 눌러 저장하세요.`,'info'),'empty');
-  });
-  favs.filter(f=>f.kind==='etc').forEach(f=>chip(favEdit?'★ '+f.label+' ✕':'★ '+f.label,()=>favEdit?removeFav(f):goTo(f),favEdit?'del':''));
-  if(favs.length) chip(favEdit?'완료':'편집',()=>{ favEdit=!favEdit; renderQuick(); },'edit');
+  const guide=(what,btn)=>()=>showMsg(`${what} 목적지 칸에 검색해서 고른 뒤, 그 아래 '${btn}' 버튼을 눌러 저장하세요.`,'info');
+  if(favEdit){
+    // 편집 중: 이름 바꾸기(✏️)와 지우기(✕)
+    if(home) chip('🏠 집 ✕',()=>removeFav(home),'del');
+    etc.forEach(f=>{ chip('✏️ '+f.label,()=>renameFav(f)); chip('✕',()=>removeFav(f),'del'); });
+    chip('완료',()=>{ favEdit=false; renderQuick(); },'edit');
+    return;
+  }
+  if(home) chip('🏠 집',()=>goTo(home)); else chip('🏠 집 등록',guide('집 주소를','🏠 집'),'empty');
+  etc.forEach(f=>chip('★ '+f.label,()=>goTo(f)));
+  if(etc.length<MAX_ETC) chip(`★ 즐겨찾기 추가 (${etc.length}/${MAX_ETC})`,guide('자주 가는 곳을','★ 즐겨찾기'),'empty');
+  if(favs.length) chip('편집',()=>{ favEdit=true; renderQuick(); },'edit');
+}
+function renameFav(f){
+  const name=(window.prompt('즐겨찾기 이름 (예: 엄마 집, 병원)',f.label)||'').trim();
+  if(!name) return;
+  writeList('favs',getFavs().map(x=>x.kind===f.kind && samePlace(x,f)?{...x,label:name.slice(0,10)}:x)); renderQuick();
 }
 function removeFav(f){ writeList('favs',getFavs().filter(x=>!(x.kind===f.kind && samePlace(x,f)))); renderQuick(); }
 // 즐겨찾기를 누르면: 목적지로 넣고, 출발지가 비어 있으면 현재 위치로 바로 경로 탐색
