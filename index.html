@@ -148,12 +148,41 @@ body.nav-mode .nav-top{display:block;position:fixed;left:10px;right:10px;top:cal
 body.nav-mode .nav-bottom{display:flex;align-items:center;gap:10px;position:fixed;left:10px;right:10px;
   bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:12;background:var(--panel);color:var(--ink);border-radius:18px;padding:12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.22)}
 .nav-bottom>div{flex:1;min-width:0}
-.nav-remain{font-size:20px;font-weight:800}
-.nav-eta{font-size:14px;color:var(--muted)}
+.nav-remain{font-size:19px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-remain small{font-size:14px;font-weight:600;color:var(--muted)}
+.nav-eta{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav-btn{font:inherit;font-size:16px;font-weight:700;min-height:52px;min-width:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;padding:0 14px}
 .nav-btn.stop{background:var(--under-soft);border-color:var(--under)}
 body.nav-mode .locate{top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #navStart{margin-top:16px}
+.quick{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;margin-top:4px}
+.quick:empty{display:none}
+.chip{flex:none;font:inherit;font-size:14px;font-weight:700;border:1.5px solid var(--route);background:var(--route-soft);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.chip.empty{border-style:dashed;border-color:var(--line);background:var(--panel);color:var(--muted);font-weight:600}
+.chip.edit{border-color:var(--line);background:var(--panel);font-weight:600}
+.chip.del{border-color:var(--under);background:var(--under-soft)}
+.saverow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:var(--muted)}
+.saverow[hidden]{display:none}
+.saverow button{font:inherit;font-size:13px;font-weight:600;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:5px 10px;cursor:pointer}
+.sugg li.head{font-size:12px;font-weight:700;color:var(--muted);cursor:default;background:none;padding:6px 10px 2px}
+.sugg li.clear{font-size:13px;color:var(--muted);text-align:center}
+.tog select{font:inherit;font-size:15px;color:var(--ink);background:var(--sky);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;flex:none}
+.avoid-row{cursor:default;flex-wrap:wrap;gap:8px}
+.avoid-tools{display:flex;gap:6px}
+.avoid-tools[hidden]{display:none}
+.avoid-tools .ghost{padding:8px 10px}
+.avoid-pin{width:26px;height:26px;border-radius:50%;background:#C62828;color:#fff;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);
+  display:grid;place-items:center;font-size:13px;font-weight:800;line-height:1}
+.pop-btn{margin-top:8px;font:inherit;font-size:14px;font-weight:700;border:0;border-radius:9px;padding:8px 12px;background:var(--route);color:#fff;cursor:pointer}
+.nav-spd{position:relative;flex:none;margin-left:6px}
+.spd{width:62px;height:62px;border-radius:50%;border:3px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.spd b{font-size:24px;font-weight:800;letter-spacing:-.03em}
+.spd small{font-size:10px;color:var(--muted);margin-top:2px}
+.spd.stale b{opacity:.4}
+.spd.over{border-color:#D32F2F;background:#FDECEC;color:#B71C1C}
+.lim{position:absolute;left:-10px;top:-10px;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid #D32F2F;color:#111;
+  display:grid;place-items:center;font-size:12px;font-weight:800}
+.lim[hidden]{display:none}
 @media (min-width:760px){
   body.nav-mode .nav-top,body.nav-mode .nav-bottom{left:auto;right:16px;width:420px}
   .sheet{left:16px;right:auto;bottom:16px;top:16px;width:400px;max-height:none;border-radius:22px}
@@ -173,6 +202,7 @@ body.nav-mode .locate{top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px
   <div class="nav-under" id="navUnder" hidden></div>
 </div>
 <div class="nav-bottom" id="navBottom">
+  <div class="nav-spd" aria-label="현재 속도"><div class="spd" id="navSpeed"><b>--</b><small>km/h</small></div><div class="lim" id="navLimit" hidden title="제한속도"></div></div>
   <div><div class="nav-remain" id="navRemain"></div><div class="nav-eta" id="navEta"></div></div>
   <button type="button" class="nav-btn" id="navVoice" aria-label="음성 안내 켜기/끄기" aria-pressed="true">🔊</button>
   <button type="button" class="nav-btn stop" id="navStop">안내 종료</button>
@@ -183,18 +213,23 @@ body.nav-mode .locate{top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px
   </button>
   <div class="body" id="sheetBody">
     <form id="form" autocomplete="off">
+      <div class="quick" id="quick" aria-label="즐겨찾기"></div>
       <div class="field"><label class="field-label" for="from">출발지</label>
         <span class="inrow"><input type="search" id="from" placeholder="예: 인천시청" required enterkeyhint="next"
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fromList">
         <button type="button" class="ghost" id="here">현재 위치</button></span>
         <ul class="sugg" id="fromList" role="listbox" hidden></ul>
         <div class="resolved" id="fromRes"></div>
+        <div class="saverow" id="fromSave" hidden><span class="save-state">이 장소 저장:</span>
+          <button type="button" data-kind="home">집</button><button type="button" data-kind="work">회사</button><button type="button" data-kind="etc">★ 즐겨찾기</button></div>
       </div>
       <div class="field"><label class="field-label" for="to">목적지</label>
         <span class="inrow"><input type="search" id="to" placeholder="예: 송도 센트럴파크" required enterkeyhint="search"
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="toList"></span>
         <ul class="sugg" id="toList" role="listbox" hidden></ul>
         <div class="resolved" id="toRes"></div>
+        <div class="saverow" id="toSave" hidden><span class="save-state">이 장소 저장:</span>
+          <button type="button" data-kind="home">집</button><button type="button" data-kind="work">회사</button><button type="button" data-kind="etc">★ 즐겨찾기</button></div>
       </div>
 
       <div class="toggles">
@@ -202,6 +237,15 @@ body.nav-mode .locate{top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px
           <span class="sw"><input type="checkbox" id="avoidTunnel" checked><i></i></span></label>
         <label class="tog"><span><b>지하차도 피하기</b><em>교차로 아래로 내려가는 길을 지나지 않아요</em></span>
           <span class="sw"><input type="checkbox" id="avoidUnder" checked><i></i></span></label>
+        <label class="tog"><span><b>더 걸려도 괜찮은 시간</b><em>지하 구간을 피하려고 이만큼까지는 돌아가도 돼요</em></span>
+          <select id="maxExtra" aria-label="더 걸려도 괜찮은 시간">
+            <option value="0">제한 없음</option><option value="5">5분</option><option value="10">10분</option>
+            <option value="15">15분</option><option value="20">20분</option><option value="30">30분</option>
+          </select></label>
+        <div class="tog avoid-row"><span><b>내가 피하는 지점 <span id="avoidCount">없음</span></b>
+          <em>지도에서 길을 길게 누르면 그 지점을 항상 피해요. 지도에 없는 지하차도를 막을 때 써요.</em></span>
+          <span class="avoid-tools" id="avoidTools" hidden><button type="button" class="ghost" id="avoidShow">보기</button>
+          <button type="button" class="ghost" id="avoidClear">모두 해제</button></span></div>
       </div>
 
       <button class="go" id="go" type="submit">경로 탐색</button>
@@ -413,22 +457,26 @@ function setupSuggest(input,list,res){
   const close=()=>{ list.hidden=true; input.setAttribute('aria-expanded','false'); active=-1; };
   const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const hl=(name,q)=>{ const i=name.indexOf(q); return i<0?esc(name):esc(name.slice(0,i))+'<mark>'+esc(q)+'</mark>'+esc(name.slice(i+q.length)); };
-  const pick=it=>{ input.value=it.name; input.dataset.lat=it.lat; input.dataset.lng=it.lng; input.dataset.label=it.addr||it.name;
-    res.textContent=it.addr||''; close(); };
+  const pick=it=>{ if(it.clear){ writeList('recent',[]); close(); return; }
+    input.value=it.pickName||it.name; input.dataset.lat=it.lat; input.dataset.lng=it.lng; input.dataset.label=it.addr||it.name;
+    res.textContent=it.addr||''; close(); updateSaveRow(input); };
   const render=q=>{
     list.innerHTML='';
     if(!items.length){ list.innerHTML='<li class="none">검색 결과가 없어요. 다른 이름으로 입력해 보세요.</li>'; }
-    items.forEach((it,i)=>{ const li=document.createElement('li'); li.setAttribute('role','option'); li.id=input.id+'-o'+i;
-      li.innerHTML=`<b>${hl(it.name,q)}</b><small>${esc([it.cat,it.addr].filter(Boolean).join(' · '))}</small>`;
+    items.forEach((it,i)=>{
+      if(it.head){ const h=document.createElement('li'); h.className='head'; h.setAttribute('role','presentation'); h.textContent=it.head; list.appendChild(h); }
+      const li=document.createElement('li'); li.setAttribute('role','option'); li.id=input.id+'-o'+i;
+      if(it.clear){ li.className='clear'; li.textContent='최근 검색 기록 지우기'; }
+      else li.innerHTML=`<b>${q?hl(it.name,q):esc((it.star?'★ ':'')+it.name)}</b><small>${esc([it.cat,it.addr].filter(Boolean).join(' · '))}</small>`;
       li.addEventListener('pointerdown',e=>{ e.preventDefault(); pick(it); });
       list.appendChild(li); });
     list.hidden=false; input.setAttribute('aria-expanded','true');
   };
-  const mark=()=>[...list.children].forEach((li,i)=>li.setAttribute('aria-selected',i===active));
+  const mark=()=>[...list.querySelectorAll('[role=option]')].forEach((li,i)=>li.setAttribute('aria-selected',i===active));
   input.addEventListener('input',()=>{
-    delete input.dataset.lat; delete input.dataset.lng; delete input.dataset.label; res.textContent='';
+    delete input.dataset.lat; delete input.dataset.lng; delete input.dataset.label; res.textContent=''; $('#'+input.id+'Save').hidden=true;
     const q=input.value.trim(); clearTimeout(timer); if(ctrl) ctrl.abort();
-    if(!q){ close(); return; }
+    if(!q){ showDefault(); return; }
     timer=setTimeout(async()=>{
       const my=++seq; ctrl=new AbortController();
       try{ const r=await searchPlaces(q,ctrl.signal); if(my!==seq) return; items=r; active=-1; render(q); }
@@ -443,9 +491,87 @@ function setupSuggest(input,list,res){
     else if(e.key==='Escape') close();
   });
   input.addEventListener('blur',()=>setTimeout(close,150));
+  // 빈 칸을 누르면 즐겨찾기와 최근 검색을 먼저 보여 줌
+  function showDefault(){
+    const fl=getFavs();
+    const favs=fl.map((f,i)=>({...f,name:f.kind==='etc'?f.name:`${f.label} · ${f.name}`,star:true,head:i===0?'즐겨찾기':null}));
+    const rec=getRecent().filter(r=>!fl.some(f=>samePlace(f,r))).map((r,i)=>({...r,head:i===0?'최근 검색':null}));
+    items=favs.concat(rec); if(rec.length) items.push({clear:true});
+    // 즐겨찾기를 고르면 칸에는 원래 장소 이름이 들어가게
+    items.forEach(it=>{ if(it.star && it.kind!=='etc') it.pickName=it.name.split(' · ').slice(1).join(' · '); });
+    if(!items.length){ close(); return; }
+    active=-1; render('');
+  }
+  input.addEventListener('focus',()=>{ if(!input.value.trim()) showDefault(); });
 }
 setupSuggest($('#from'),$('#fromList'),$('#fromRes'));
 setupSuggest($('#to'),$('#toList'),$('#toRes'));
+/* ---------- 즐겨찾기 · 최근 검색 (이 휴대폰에만 저장) ---------- */
+const readList=k=>{ try{ return JSON.parse(store.get(k)||'[]'); }catch(e){ return []; } };
+const writeList=(k,v)=>store.set(k,JSON.stringify(v));
+const samePlace=(x,y)=>Math.abs(x.lat-y.lat)<0.0003 && Math.abs(x.lng-y.lng)<0.0003;
+function getFavs(){ return readList('favs'); }
+function getRecent(){ return readList('recent'); }
+function addRecent(p){
+  if(!p || p.name==='현재 위치' || isNaN(p.lat)) return;
+  const list=getRecent().filter(x=>!samePlace(x,p));
+  list.unshift({name:p.name,addr:p.addr||'',lat:p.lat,lng:p.lng});
+  writeList('recent',list.slice(0,8));
+}
+function saveFav(kind,p){
+  let favs=getFavs();
+  if(kind==='home'||kind==='work') favs=favs.filter(f=>f.kind!==kind);
+  else favs=favs.filter(f=>!(f.kind==='etc' && samePlace(f,p)));
+  favs.push({kind,label:kind==='home'?'집':kind==='work'?'회사':p.name,name:p.name,addr:p.addr||'',lat:p.lat,lng:p.lng});
+  writeList('favs',favs); renderQuick();
+}
+function placeOf(input){
+  if(!input.dataset.lat || input.value==='현재 위치') return null;
+  return {name:input.value,addr:input.dataset.label&&input.dataset.label!==input.value?input.dataset.label:'',lat:+input.dataset.lat,lng:+input.dataset.lng};
+}
+function fillInput(input,p){
+  input.value=p.name; input.dataset.lat=p.lat; input.dataset.lng=p.lng; input.dataset.label=p.addr||p.name;
+  const res=$('#'+input.id+'Res'); if(res) res.textContent=p.addr||'';
+  updateSaveRow(input);
+}
+// 장소를 고르면 아래에 '즐겨찾기로 저장' 줄이 나타남
+function updateSaveRow(input){
+  const row=$('#'+input.id+'Save'), p=placeOf(input);
+  row.hidden=!p; if(!p) return;
+  const fav=getFavs().find(f=>samePlace(f,p));
+  row.querySelector('.save-state').textContent = fav ? `★ '${fav.label}'(으)로 저장됨` : '이 장소 저장:';
+}
+let favEdit=false;
+function renderQuick(){
+  const box=$('#quick'); box.innerHTML='';
+  const favs=getFavs();
+  const fixed=[['home','🏠 집'],['work','🏢 회사']];
+  const chip=(text,fn,cls='')=>{ const b=document.createElement('button'); b.type='button'; b.className='chip '+cls; b.textContent=text; b.onclick=fn; box.appendChild(b); return b; };
+  fixed.forEach(([kind,text])=>{
+    const f=favs.find(x=>x.kind===kind);
+    if(f) chip(favEdit?text+' ✕':text,()=>favEdit?removeFav(f):goTo(f), favEdit?'del':'');
+    else if(!favEdit) chip(text+' 등록',()=>showMsg(`${text.slice(3)} 주소를 목적지 칸에 검색해서 고른 뒤, 아래 '${text.slice(3)}' 버튼을 눌러 저장하세요.`,'info'),'empty');
+  });
+  favs.filter(f=>f.kind==='etc').forEach(f=>chip(favEdit?'★ '+f.label+' ✕':'★ '+f.label,()=>favEdit?removeFav(f):goTo(f),favEdit?'del':''));
+  if(favs.length) chip(favEdit?'완료':'편집',()=>{ favEdit=!favEdit; renderQuick(); },'edit');
+}
+function removeFav(f){ writeList('favs',getFavs().filter(x=>!(x.kind===f.kind && samePlace(x,f)))); renderQuick(); }
+// 즐겨찾기를 누르면: 목적지로 넣고, 출발지가 비어 있으면 현재 위치로 바로 경로 탐색
+function goTo(f){
+  fillInput($('#to'),f);
+  const from=$('#from');
+  if(!from.value.trim()){
+    if(me.last){ from.value='현재 위치'; from.dataset.lat=me.last.latitude; from.dataset.lng=me.last.longitude; from.dataset.label='현재 위치'; }
+    else { $('#here').click(); showMsg('현재 위치를 찾는 중이에요. 위치가 잡히면 경로 탐색을 눌러 주세요.','info'); return; }
+  }
+  $('#form').requestSubmit();
+}
+['from','to'].forEach(id=>{
+  const row=$('#'+id+'Save');
+  row.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const p=placeOf($('#'+id)); if(!p) return; saveFav(b.dataset.kind,p); updateSaveRow($('#'+id)); });
+});
+renderQuick();
+
 $('#kakaoKey').value=store.get('kakao_key')||'';
 $('#kakaoKey').addEventListener('change',e=>{ store.set('kakao_key',e.target.value.trim()); kakaoReady=null; });
 
@@ -492,24 +618,32 @@ async function route(a,b,excludes,alternates=0,opts=null){
     throw e;
   }
 }
-// 경로가 실제로 지나는 도로를 하나씩 확인해 지하 구간을 찾아냄
+// 경로가 실제로 지나는 도로를 하나씩 확인해 지하 구간과 제한속도를 찾아냄
 async function findUnderground(shapeStr){
   const j=await post('/trace_attributes',{encoded_polyline:shapeStr,shape_match:'edge_walk',costing:'auto',
-    filters:{attributes:['edge.tunnel','edge.names','edge.begin_shape_index','edge.end_shape_index','shape'],action:'include'}});
+    filters:{attributes:['edge.tunnel','edge.names','edge.speed_limit','edge.begin_shape_index','edge.end_shape_index','shape'],action:'include'}});
   const shape=j.shape?decode(j.shape):decode(shapeStr);
-  const segs=[]; let cur=null;
+  const segs=[], limits=[]; let cur=null;
   for(const e of (j.edges||[])){
     if(e.tunnel){
       if(!cur){ cur={from:e.begin_shape_index,to:e.end_shape_index,names:new Set()}; segs.push(cur); }
       cur.to=e.end_shape_index; (e.names||[]).forEach(n=>cur.names.add(n));
     } else cur=null;
+    // 제한속도: 지도 데이터에 있는 도로만. 같은 값이 이어지면 한 구간으로 합침
+    const lim=typeof e.speed_limit==='number' && e.speed_limit>0 && e.speed_limit<=130 ? e.speed_limit : 0;
+    const last=limits[limits.length-1];
+    if(last && last.kph===lim) last.to=e.end_shape_index;
+    else limits.push({from:e.begin_shape_index,to:e.end_shape_index,kph:lim});
   }
-  return segs.map(s=>{ const coords=shape.slice(s.from,s.to+1), len=lineLen(coords), name=[...s.names].join(' ');
+  const res=segs.map(s=>{ const coords=shape.slice(s.from,s.to+1), len=lineLen(coords), name=[...s.names].join(' ');
     return {coords,len,name,kind:kindOf(name,len)}; });
+  // 제한속도 구간은 배열에 덧붙여 전달 (기존 코드는 그대로 지하 구간 목록으로 사용)
+  res.limits=limits.filter(l=>l.kph).map(l=>({kph:l.kph,a:shape[Math.min(l.from,shape.length-1)],b:shape[Math.min(l.to,shape.length-1)]}));
+  return res;
 }
 
 /* ---------- 경로 후보 관리 ---------- */
-const state={a:null,b:null,avoidT:true,avoidU:true,cands:[],sel:0,manual:[]};
+const state={a:null,b:null,avoidT:true,avoidU:true,maxExtra:0,cands:[],sel:0,manual:[]};
 const avoided=u=>(u.kind==='tunnel'&&state.avoidT)||(u.kind==='underpass'&&state.avoidU);
 function score(c){
   c.dist=c.trip.summary.length*1000; c.time=c.trip.summary.time;
@@ -523,23 +657,31 @@ function addCand(list,c){
   if(dup) return dup;
   list.push(c); return c;
 }
-// 후보 중 최대 3개: 지하 가장 적음 / 가장 빠름 / 그 사이(또는 다른 길)
+// 후보 중 최대 3개: 한도 안에서 지하 가장 적은 길 / 가장 빠른 길 / 한도를 넘지만 지하가 더 적은 길(또는 균형)
 function pickCands(list){
   const any=state.avoidT||state.avoidU, m=c=>any?c.blocked:c.underLen;
-  const byUnder=[...list].sort((x,y)=>m(x)-m(y)||x.time-y.time);
-  const byTime=[...list].sort((x,y)=>x.time-y.time);
-  const best=byUnder[0], fastest=byTime[0];
-  list.forEach(c=>c.tag=null);
+  const byTime=[...list].sort((x,y)=>x.time-y.time), fastest=byTime[0];
+  const limit=state.maxExtra>0 ? fastest.time+state.maxExtra*60 : Infinity;
+  const allowed=list.filter(c=>c.time<=limit);
+  const byUnder=arr=>[...arr].sort((x,y)=>m(x)-m(y)||x.time-y.time);
+  const best=byUnder(allowed)[0], overall=byUnder(list)[0];
+  list.forEach(c=>{ c.tag=null; c.over=false; });
   const out=[best];
   if(fastest!==best) out.push(fastest);
-  const mid=byTime.find(c=>!out.includes(c) && m(c)<m(fastest) && c.time<best.time);
-  if(mid) out.splice(1,0,mid);
-  for(const c of byTime){ if(out.length>=3) break; if(!out.includes(c)) out.push(c); }
-  best.tag = m(best)===0 ? '지하 없음' : '지하 가장 적음';
+  if(m(overall)<m(best)){ overall.over=true; out.push(overall); }
+  const mid=byTime.find(c=>!out.includes(c) && c.time<=limit && m(c)<m(fastest) && c.time<best.time);
+  if(mid && out.length<3) out.push(mid);
+  for(const c of byTime){ if(out.length>=3) break;
+    if(out.includes(c)) continue;
+    if(c.time<=limit) out.push(c);
+    else if(m(c)<m(best)){ c.over=true; out.push(c); } }
+  best.tag = m(best)===0 ? '지하 없음' : best===fastest ? '가장 빠름' : (allowed.length<list.length ? '한도 안 최선' : '지하 가장 적음');
   if(fastest!==best) fastest.tag='가장 빠름';
-  if(mid) mid.tag='균형';
+  out.forEach(c=>{ if(c.over) c.tag=`${m(c)===0?'지하 없음':'지하 더 적음'} · ${mins(c.time-fastest.time)} 더`; });
+  if(mid && out.includes(mid)) mid.tag='균형';
   out.forEach(c=>{ if(!c.tag) c.tag='다른 길'; });
-  return out.sort((x,y)=>m(x)-m(y)||x.time-y.time);
+  const rest=out.slice(1).sort((x,y)=>m(x)-m(y)||x.time-y.time);
+  return [best,...rest];
 }
 
 /* ---------- 경로 찾기 ---------- */
@@ -554,7 +696,7 @@ async function refine(all,excludes,opts,rounds,progress,withAlt){
       let under, unknown=false;
       try{ under=await findUnderground(trips[k].legs[0].shape); }
       catch(e){ if(e.fatal) throw e; if(k>0) continue; under=[]; unknown=true; }
-      const before=all.length, c=addCand(all,{trip:trips[k],under,unknown});
+      const before=all.length, c=addCand(all,{trip:trips[k],under,limits:under.limits||[],unknown});
       if(k===0) main = all.length>before ? c : null;
     }
     if(!main || main.unknown) return;
@@ -570,8 +712,14 @@ const VARIANTS=[
 ];
 async function search(progress){
   const all=[];
-  const base=state.manual.slice();
-  await refine(all,base,null,MAX_ROUNDS,progress,true);
+  const personal=getAvoids().map(p=>({lat:p.lat,lon:p.lng}));
+  const base=personal.concat(state.manual);
+  try{ await refine(all,base,null,MAX_ROUNDS,progress,true); }
+  catch(e){
+    const noPath=e.code===442||/no path/i.test(e.message||'');
+    if(noPath && personal.length) throw Object.assign(new Error('내가 피하는 지점 때문에 갈 수 있는 길이 막혔어요. 아래 \'내가 피하는 지점\'에서 일부를 해제하고 다시 검색해 주세요.'),{fatal:true});
+    throw e;
+  }
   // 터널은 고속도로·자동차전용도로에 많아서, 성격이 다른 길도 따로 찾아 후보로 비교
   for(const v of VARIANTS){
     progress(v.label);
@@ -639,10 +787,14 @@ function draw(opts={}){
   if(c.unknown) showMsg('지하 구간 정보를 확인하지 못해 일반 경로를 보여 드려요. 잠시 후 다시 검색해 주세요.');
   else if(c.blocked>0){
     const better=state.cands.find(o=>o.blocked<c.blocked);
-    showMsg(better ? `지하 구간이 더 적은 후보가 있어요. 위의 '${better.tag||'다른 후보'}'를 눌러 비교해 보세요.`
+    if(better && better.over) showMsg(`지하 구간이 더 적은 길은 설정한 한도(${state.maxExtra}분)보다 오래 걸려요. 위의 '${better.tag}' 카드를 눌러 직접 비교해 볼 수 있어요.`,'info');
+    else showMsg(better ? `지하 구간이 더 적은 후보가 있어요. 위의 '${better.tag||'다른 후보'}'를 눌러 비교해 보세요.`
                    : '자동으로 피할 수 없는 지하 구간이 남아 있어요. 아래 목록의 \'이 구간 피하기\'를 누르면 그 구간을 막고 다른 길을 찾아봐요.');
   }
   else if(c.under.length) showMsg(`피하도록 설정하지 않은 ${state.avoidT?'지하차도':'터널'} 구간이 주황색으로 표시돼요. 필요하면 '이 구간 피하기'를 눌러 보세요.`,'info');
+
+  const close=nearAvoids(decode(trip.legs[0].shape));
+  if(close.length) showMsg(`이 경로가 내가 피하는 지점 ${close.length}곳 근처를 지나요. 위아래로 겹친 도로(고가·지하차도)라 다른 층의 도로를 막았을 수 있어요. 지점을 해제하고 지하차도 입구 쪽을 다시 눌러 저장해 보세요.`);
 
   const ol=$('#steps'); ol.innerHTML='';
   (trip.legs[0].maneuvers||[]).forEach(s=>{ const li=document.createElement('li'); li.textContent=s.instruction;
@@ -745,7 +897,19 @@ function loadNavRoute(c){
     const a=locate(u.coords[0],0,0,true).along, b=locate(u.coords[u.coords.length-1],0,0,true).along;
     return {k,kind:u.kind,name:u.name,len:u.len,start:Math.min(a,b),end:Math.max(a,b)};
   }).sort((x,y)=>x.start-y.start);
+  nav.limits=(c.limits||[]).map(l=>{ const a=locate(l.a,0,0,true).along, b=locate(l.b,0,0,true).along;
+    return {kph:l.kph,start:Math.min(a,b),end:Math.max(a,b)}; });
   nav.idx=0; nav.along=0; nav.offCount=0; nav.spoken=new Set();
+}
+// 현재 속도와 제한속도 표시
+function renderSpeed(){
+  const el=$('#navSpeed'), stale=(Date.now()-nav.lastFix)>3000;
+  const kph=nav.speedOk ? Math.round(nav.speed*3.6) : null;
+  el.querySelector('b').textContent = kph==null ? '--' : kph;
+  el.classList.toggle('stale',stale||kph==null);
+  const lim=(nav.limits||[]).find(l=>nav.along>=l.start && nav.along<=l.end);
+  const le=$('#navLimit'); le.hidden=!lim; if(lim) le.textContent=lim.kph;
+  el.classList.toggle('over', !!lim && kph!=null && !stale && kph>lim.kph+5);
 }
 
 // --- 화면 갱신 ---
@@ -761,7 +925,7 @@ function renderNav(){
   // 남은 시간은 경로 전체 소요 시간을 남은 거리 비율로 나눠 추정
   const remainSec=nav.cand.time*remain/total;
   const eta=new Date(Date.now()+remainSec*1000);
-  $('#navRemain').textContent=`${mins(remainSec)} · ${distShort(remain)}`;
+  $('#navRemain').innerHTML=`${mins(remainSec)} <small>${distShort(remain)}</small>`;
   $('#navEta').textContent=`${String(eta.getHours()).padStart(2,'0')}:${String(eta.getMinutes()).padStart(2,'0')} 도착`;
 
   // 지하 구간 배너
@@ -806,7 +970,11 @@ function navOnPos(p){
   if(!nav.on || nav.rerouting) return;
   const pt=[p.coords.longitude,p.coords.latitude], acc=p.coords.accuracy||30;
   nav.lastFix=Date.now();
-  if(p.coords.speed!=null && !isNaN(p.coords.speed)) nav.speed=p.coords.speed;
+  // 휴대폰이 속도를 주지 않으면 직전 위치와의 거리로 계산
+  if(p.coords.speed!=null && !isNaN(p.coords.speed)){ nav.speed=p.coords.speed; nav.speedOk=true; }
+  else if(nav.prevFix){ const dt=(nav.lastFix-nav.prevFix.t)/1000;
+    if(dt>=0.8 && dt<10){ nav.speed=hav(nav.prevFix.pt,pt)/dt; nav.speedOk=true; } }
+  nav.prevFix={pt,t:nav.lastFix};
   const r=locate(pt);
   // 경로에서 벗어났는지: 오차를 감안해 3번 연속으로 멀어지면 재탐색
   if(r.dist>Math.max(45,acc*1.5) && acc<60){ if(++nav.offCount>=3) return reroute(pt); }
@@ -814,11 +982,12 @@ function navOnPos(p){
   if(r.dist<=Math.max(45,acc*1.5)){ nav.idx=r.idx; nav.along=Math.max(nav.along-30,r.along); }
   const total=nav.cum[nav.cum.length-1];
   if(total-nav.along<30){ speakOnce('arrive','목적지에 도착했어요. 수고하셨어요.',true); renderNav(); setTimeout(()=>stopNav(true),2500); return; }
-  renderNav(); announce();
+  renderNav(); renderSpeed(); announce();
 }
 // 터널 안처럼 GPS가 끊기면 마지막 속도로 위치를 추정해 남은 거리 표시를 이어감
 function deadReckon(){
   if(!nav.on || nav.rerouting) return;
+  renderSpeed();
   const gap=(Date.now()-nav.lastFix)/1000;
   if(gap>2.5 && nav.speed>2 && gap<120){
     const near=nav.unders.some(u=>nav.along>=u.start-150 && nav.along<u.end+50);
@@ -845,7 +1014,7 @@ async function reroute(pt){
 // --- 시작 / 종료 ---
 function startNav(){
   const c=state.cands[state.sel]; if(!c) return;
-  nav.on=true; loadNavRoute(c);
+  nav.on=true; nav.speedOk=false; nav.prevFix=null; loadNavRoute(c);
   document.body.classList.add('nav-mode');
   me.wanted=true; startWatch(); setFollow(true);
   if(me.last) map.setView([me.last.latitude,me.last.longitude],17); else map.setZoom(17);
@@ -868,6 +1037,42 @@ $('#navStop').onclick=()=>stopNav(false);
 $('#navVoice').onclick=()=>{ nav.voice=!nav.voice; $('#navVoice').setAttribute('aria-pressed',nav.voice);
   $('#navVoice').textContent=nav.voice?'🔊':'🔇'; if(!nav.voice && 'speechSynthesis' in window) speechSynthesis.cancel(); };
 if('speechSynthesis' in window) speechSynthesis.getVoices();   // 음성 목록 미리 불러오기
+
+/* ---------- 내가 직접 막는 지점 (지도에서 길게 눌러 추가) ---------- */
+const avoidLayer=L.layerGroup().addTo(map);
+const avoidIcon=L.divIcon({className:'',html:'<div class="avoid-pin" aria-hidden="true">✕</div>',iconSize:[26,26],iconAnchor:[13,13]});
+function getAvoids(){ return readList('avoid_pts'); }
+function renderAvoids(){
+  avoidLayer.clearLayers();
+  const pts=getAvoids();
+  pts.forEach((p,i)=>{
+    const div=document.createElement('div');
+    div.innerHTML='<b>내가 피하는 지점</b><br><button type="button" class="pop-btn">해제</button>';
+    div.querySelector('button').onclick=()=>{ const l=getAvoids(); l.splice(i,1); writeList('avoid_pts',l); renderAvoids(); map.closePopup(); };
+    L.marker([p.lat,p.lng],{icon:avoidIcon,keyboard:false}).bindPopup(div).addTo(avoidLayer);
+  });
+  $('#avoidCount').textContent = pts.length ? `${pts.length}곳` : '없음';
+  $('#avoidTools').hidden = !pts.length;
+}
+map.on('contextmenu',e=>{
+  if(nav.on) return;
+  const div=document.createElement('div');
+  div.innerHTML='<b>이 지점을 항상 피할까요?</b><br><small>터널·지하차도 입구 쪽 도로 위를 누르면 정확해요.</small><br><button type="button" class="pop-btn">항상 피하기</button>';
+  div.querySelector('button').onclick=()=>{
+    const l=getAvoids(); if(l.length>=20){ showMsg('피하는 지점은 20곳까지 저장할 수 있어요. 안 쓰는 지점을 해제해 주세요.'); map.closePopup(); return; }
+    l.push({lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)}); writeList('avoid_pts',l); renderAvoids(); map.closePopup();
+    showMsg('저장했어요. 다음 경로 검색부터 이 지점을 지나지 않는 길을 찾아요.','info');
+  };
+  L.popup().setLatLng(e.latlng).setContent(div).openOn(map);
+});
+$('#avoidShow').onclick=()=>{ const p=getAvoids(); if(p.length) map.fitBounds(L.latLngBounds(p.map(x=>[x.lat,x.lng])),{padding:[40,40],maxZoom:16}); };
+$('#avoidClear').onclick=()=>{ writeList('avoid_pts',[]); renderAvoids(); showMsg('피하는 지점을 모두 지웠어요.','info'); };
+renderAvoids();
+// 경로가 저장한 지점 가까이(25m)를 지나는지 확인 — 고가와 지하차도처럼 위아래로 겹친 곳 대비
+function nearAvoids(shapeLL){
+  return getAvoids().filter(p=>{ const q=[p.lng,p.lat];
+    for(let i=1;i<shapeLL.length;i++){ if(projectOnSeg(q,shapeLL[i-1],shapeLL[i]).d<25) return true; } return false; });
+}
 
 /* ---------- PWA: 설치·오프라인 ---------- */
 if('serviceWorker' in navigator && location.protocol==='https:'){
@@ -901,6 +1106,12 @@ window.addEventListener('appinstalled',()=>{ $('#install').hidden=true; });
 window.addEventListener('offline',()=>showMsg('인터넷 연결이 끊겼어요. 지도와 경로 검색은 연결된 뒤에 다시 할 수 있어요.'));
 window.addEventListener('online',clearMsg);
 
+// 회피 설정은 다음에 열 때도 그대로
+[['avoidTunnel','opt_t'],['avoidUnder','opt_u']].forEach(([id,k])=>{ const v=store.get(k); if(v!=null) $('#'+id).checked=v==='1';
+  $('#'+id).addEventListener('change',e=>store.set(k,e.target.checked?'1':'0')); });
+$('#maxExtra').value=store.get('opt_extra')||'0';
+$('#maxExtra').addEventListener('change',e=>store.set('opt_extra',e.target.value));
+
 $('#again').onclick=()=>{ $('#result').classList.remove('show'); $('#form').hidden=false; state.manual=[]; clearMsg(); };
 
 /* ---------- 실행 ---------- */
@@ -910,7 +1121,10 @@ $('#form').addEventListener('submit',async ev=>{
   try{
     const [a,b]=await Promise.all([geocode($('#from')),geocode($('#to'))]);
     $('#fromRes').textContent=a.label; $('#toRes').textContent=b.label;
-    Object.assign(state,{a,b,avoidT:$('#avoidTunnel').checked,avoidU:$('#avoidUnder').checked,manual:[]});
+    [[$('#from'),a],[$('#to'),b]].forEach(([inp,p])=>{ if(inp.value==='현재 위치') return;
+      inp.dataset.lat=p.lat; inp.dataset.lng=p.lng; if(!inp.dataset.label) inp.dataset.label=p.label;
+      addRecent({name:inp.value,addr:inp.dataset.label!==inp.value?inp.dataset.label:'',lat:p.lat,lng:p.lng}); updateSaveRow(inp); });
+    Object.assign(state,{a,b,avoidT:$('#avoidTunnel').checked,avoidU:$('#avoidUnder').checked,maxExtra:+$('#maxExtra').value,manual:[]});
     const all=await search(t=>{ go.textContent=t; });
     state.cands=pickCands(all); state.sel=0; draw();
   }catch(e){
